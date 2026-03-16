@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌤️ Live Weather Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            min-height: 100vh;
+            color: white;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2rem;
+            margin-bottom: 10px;
+            color: #e0e0e0;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 30px;
+            font-size: 0.9rem;
+        }
+
+        .cards {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 20px 30px;
+            text-align: center;
+            min-width: 150px;
+            backdrop-filter: blur(10px);
+        }
+
+        .card .label {
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 8px;
+        }
+
+        .card .value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #4fc3f7;
+        }
+
+        .card .unit {
+            font-size: 0.8rem;
+            color: #aaa;
+        }
+
+        .charts {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .chart-box {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 20px;
+            width: 600px;
+            backdrop-filter: blur(10px);
+        }
+
+        .chart-box h3 {
+            margin-bottom: 15px;
+            color: #ccc;
+            font-size: 1rem;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.2rem;
+            color: #888;
+        }
+
+        .city-selector {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .city-btn {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .city-btn:hover, .city-btn.active {
+            background: #4fc3f7;
+            color: #000;
+            border-color: #4fc3f7;
+        }
+
+        .last-updated {
+            text-align: center;
+            color: #555;
+            font-size: 0.8rem;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>🌤️ Live Weather Dashboard</h1>
+<p class="subtitle">Real-time 7-day forecast using Open-Meteo API</p>
+
+<div class="city-selector">
+    <button class="city-btn active" onclick="loadCity('New Delhi', 28.6139, 77.2090)">🇮🇳 New Delhi</button>
+    <button class="city-btn" onclick="loadCity('Mumbai', 19.0760, 72.8777)">🌊 Mumbai</button>
+    <button class="city-btn" onclick="loadCity('Tokyo', 35.6762, 139.6503)">🇯🇵 Tokyo</button>
+    <button class="city-btn" onclick="loadCity('London', 51.5074, -0.1278)">🇬🇧 London</button>
+    <button class="city-btn" onclick="loadCity('New York', 40.7128, -74.0060)">🗽 New York</button>
+</div>
+
+<div id="content">
+    <div class="loading">⏳ Loading weather data...</div>
+</div>
+
+<p class="last-updated" id="last-updated"></p>
+
+<script>
+    let tempChart, rainChart;
+
+    async function loadCity(name, lat, lon) {
+        // Update active button
+        document.querySelectorAll('.city-btn').forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+
+        document.getElementById('content').innerHTML = '<div class="loading">⏳ Loading weather data...</div>';
+
+        try {
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,windspeed_10m_max&timezone=auto&forecast_days=7`;
+            const res = await fetch(url);
+            const data = await res.json();
+
+            renderDashboard(name, data);
+            document.getElementById('last-updated').textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
+
+        } catch(e) {
+            document.getElementById('content').innerHTML = '<div class="loading">❌ Failed to load data. Check your connection.</div>';
+        }
+    }
+
+    function renderDashboard(city, data) {
+        const dates = data.daily.time.map(d => new Date(d).toLocaleDateString('en', {weekday:'short', month:'short', day:'numeric'}));
+        const maxTemps = data.daily.temperature_2m_max;
+        const minTemps = data.daily.temperature_2m_min;
+        const precipitation = data.daily.precipitation_sum;
+        const windspeed = data.daily.windspeed_10m_max;
+
+        const avgTemp = (maxTemps.reduce((a,b) => a+b, 0) / maxTemps.length).toFixed(1);
+        const maxTemp = Math.max(...maxTemps).toFixed(1);
+        const minTemp = Math.min(...minTemps).toFixed(1);
+        const totalRain = precipitation.reduce((a,b) => a+b, 0).toFixed(1);
+
+        document.getElementById('content').innerHTML = `
+            <div class="cards">
+                <div class="card">
+                    <div class="label">📍 City</div>
+                    <div class="value" style="font-size:1.2rem">${city}</div>
+                </div>
+                <div class="card">
+                    <div class="label">🌡️ Avg Temp</div>
+                    <div class="value">${avgTemp}</div>
+                    <div class="unit">°C</div>
+                </div>
+                <div class="card">
+                    <div class="label">🔥 Max Temp</div>
+                    <div class="value" style="color:#ff7043">${maxTemp}</div>
+                    <div class="unit">°C</div>
+                </div>
+                <div class="card">
+                    <div class="label">❄️ Min Temp</div>
+                    <div class="value" style="color:#4fc3f7">${minTemp}</div>
+                    <div class="unit">°C</div>
+                </div>
+                <div class="card">
+                    <div class="label">🌧️ Total Rain</div>
+                    <div class="value" style="color:#81d4fa">${totalRain}</div>
+                    <div class="unit">mm</div>
+                </div>
+            </div>
+
+            <div class="charts">
+                <div class="chart-box">
+                    <h3>🌡️ Temperature Forecast (°C)</h3>
+                    <canvas id="tempChart"></canvas>
+                </div>
+                <div class="chart-box">
+                    <h3>🌧️ Precipitation Forecast (mm)</h3>
+                    <canvas id="rainChart"></canvas>
+                </div>
+            </div>
+        `;
+
+        // Temperature Chart
+        new Chart(document.getElementById('tempChart'), {
+            type: 'line',
+            data: {
+                labels: dates,
+                datasets: [
+                    { label: 'Max Temp', data: maxTemps, borderColor: '#ff7043', backgroundColor: 'rgba(255,112,67,0.1)', fill: true, tension: 0.4 },
+                    { label: 'Min Temp', data: minTemps, borderColor: '#4fc3f7', backgroundColor: 'rgba(79,195,247,0.1)', fill: true, tension: 0.4 }
+                ]
+            },
+            options: { plugins: { legend: { labels: { color: '#ccc' } } }, scales: { x: { ticks: { color: '#aaa' } }, y: { ticks: { color: '#aaa' } } } }
+        });
+
+        // Rain Chart
+        new Chart(document.getElementById('rainChart'), {
+            type: 'bar',
+            data: {
+                labels: dates,
+                datasets: [{ label: 'Precipitation', data: precipitation, backgroundColor: 'rgba(79,195,247,0.6)', borderColor: '#4fc3f7', borderWidth: 1 }]
+            },
+            options: { plugins: { legend: { labels: { color: '#ccc' } } }, scales: { x: { ticks: { color: '#aaa' } }, y: { ticks: { color: '#aaa' } } } }
+        });
+    }
+
+    // Load default city on startup
+    loadCity('New Delhi', 28.6139, 77.2090);
+</script>
+
+</body>
+</html>
